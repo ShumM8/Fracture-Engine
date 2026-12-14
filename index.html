@@ -1,0 +1,1045 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0">
+<title>Fracture Engine</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Martian+Mono:wght@400;500;600&family=Geologica:wght@400;500;600&display=swap">
+<style>
+/* Layout: a single rack unit. Chords go in at the top, the event screen is the hero, the controls sit under it, and the DAW outputs close the signal path. */
+:root {
+  --bg: #d3d7d5; --surface: #e6e9e6; --sunken: #c4c9c7; --ink: #15191b; --muted: #4c5558; --line: #9fa7a6;
+  --accent: #c8330c; --on-accent: #ffffff; --warn: #a3201a;
+  --screen: #0f1314; --screen-grid: #283134; --screen-text: #aeb9b9;
+  --v-low: #ff6b4a; --v-snap: #f4f0e6; --v-metal: #5cc8f0; --v-shards: #f2c230; --v-haze: #9d8bf2;
+  --display: "Michroma", "Eurostile", "Bank Gothic", sans-serif;
+  --body: "Geologica", "Segoe UI", system-ui, sans-serif;
+  --mono: "Martian Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15191b; --surface: #1f2527; --sunken: #0f1213; --ink: #e3e7e5; --muted: #9aa5a5; --line: #3b4447;
+  --accent: #ff7a4d; --on-accent: #1a0d07; --warn: #ff8f80; color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #15191b; --surface: #1f2527; --sunken: #0f1213; --ink: #e3e7e5; --muted: #9aa5a5; --line: #3b4447;
+  --accent: #ff7a4d; --on-accent: #1a0d07; --warn: #ff8f80; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--ink); font: 400 .95rem/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.rack { max-width: 1120px; margin: 0 auto; display: grid; gap: 14px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.label { font: 500 .66rem/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; }
+h1 { margin: 0; font: 400 clamp(1.25rem, 4vw, 1.85rem)/1.2 var(--display); letter-spacing: .02em; }
+header p { margin: 0; color: var(--muted); }
+h2 { margin: 0; font: 600 .72rem/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.unit { background: var(--surface); border: 1px solid var(--line); border-radius: 3px; padding: 14px; display: grid; gap: 12px; min-width: 0; }
+
+.imp { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: stretch; }
+#chords { min-width: 0; height: 46px; padding: 0 12px; background: var(--bg); border: 1px solid var(--ink); border-radius: 2px; font: 500 .95rem var(--mono); }
+.btn { min-height: 46px; padding: 6px 14px; background: transparent; border: 1px solid var(--ink); border-radius: 2px; font-weight: 500; white-space: nowrap; }
+.btn:hover { background: var(--sunken); }
+.btn:disabled { opacity: .55; cursor: progress; }
+.btn.solid { background: var(--ink); color: var(--bg); }
+.btn.solid:hover { background: var(--ink); opacity: .86; }
+#fileBtn { display: inline-flex; align-items: center; cursor: pointer; }
+#fileBtn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+#midiFile { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.msg { margin: 0; font-size: .86rem; color: var(--muted); }
+.msg.warn { color: var(--warn); font-weight: 500; }
+#chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { padding: 2px 9px; font: 500 .8rem/1.6 var(--mono); border: 1px solid var(--line); border-radius: 2px; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.scopebox { background: var(--screen); border-radius: 3px; padding: 6px; }
+#scope { display: block; width: 100%; height: clamp(230px, 38vw, 360px); }
+.transport { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; }
+#play { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; min-width: 124px; padding: 0 20px; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 2px; font-weight: 600; font-size: 1.02rem; }
+.tri { width: 0; height: 0; border-left: 12px solid currentColor; border-block: 7px solid transparent; }
+.sq { width: 12px; height: 12px; background: currentColor; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field select, .field input[type=text] { height: 38px; padding: 0 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; font: 500 .82rem var(--mono); }
+#seed { width: 100px; }
+.seedrow { display: flex; gap: 4px; }
+.seedrow .btn { min-height: 38px; padding: 0 10px; font-size: .85rem; }
+.meter { width: 110px; }
+#meter { height: 14px; background: var(--screen); border-radius: 1px; overflow: hidden; margin-bottom: 5px; }
+#meterFill { height: 100%; width: 0; background: var(--accent); }
+.tempo { min-width: 190px; flex: 1 1 190px; max-width: 320px; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; height: 24px; }
+.val { font: 500 .72rem var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.lab { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+#presets { display: flex; flex-wrap: wrap; gap: 4px; }
+.pre { min-height: 38px; padding: 0 11px; background: none; border: 1px solid var(--line); border-radius: 2px; font-size: .86rem; }
+.pre:hover { border-color: var(--ink); }
+.pre[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+
+.desk { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; }
+#macros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+.macro small { display: block; color: var(--muted); font-size: .78rem; line-height: 1.35; min-height: 2.7em; }
+#strips { display: grid; gap: 8px; }
+.strip { display: grid; grid-template-columns: 10px 112px minmax(0, 1fr) 40px; gap: 8px; align-items: center; }
+.swatch { width: 10px; height: 22px; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--line); }
+.strip .nm { font: 500 .78rem var(--mono); }
+.strip .nm small { display: block; font: 400 .64rem/1.3 var(--mono); color: var(--muted); }
+.check.small { font-size: .8rem; }
+#shape { color: var(--ink); }
+.mute { height: 30px; padding: 0; background: none; border: 1px solid var(--line); border-radius: 2px; font: 600 .66rem var(--mono); }
+.mute[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.out { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+.outcol { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.outcol p { margin: 0; font-size: .88rem; color: var(--muted); max-width: 62ch; }
+.outcol p b { color: var(--ink); font-weight: 600; }
+#midiOut { min-width: 150px; max-width: 100%; }
+#mozBox { width: 100%; min-width: 0; padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; font: 400 .72rem/1.4 var(--mono); resize: vertical; }
+.check { display: flex; gap: 8px; align-items: center; font-size: .88rem; }
+.check input { width: 17px; height: 17px; accent-color: var(--accent); }
+
+@media (max-width: 780px) {
+  .imp { grid-template-columns: 1fr 1fr; }
+  #chords { grid-column: 1 / -1; }
+  .desk, .out { grid-template-columns: minmax(0, 1fr); }
+  #fileBtn { justify-content: center; }
+}
+@media (max-width: 460px) { #macros { grid-template-columns: minmax(0, 1fr); } .macro small { min-height: 0; } }
+</style>
+
+<div class="rack">
+  <header>
+    <h1>Fracture Engine</h1>
+    <p>Turns a chord progression into an endless broken machine track you can record.</p>
+  </header>
+
+  <section class="unit" aria-label="Import chords">
+    <h2>Chords in</h2>
+    <form class="imp" id="impForm" autocomplete="off">
+      <input id="chords" type="text" aria-label="Chord progression" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Paste from Copy chords: Am7 | Fmaj7 | Dm9 | E7">
+      <button class="btn solid" type="submit">Load chords</button>
+      <label class="btn" id="fileBtn">Open MIDI file<input id="midiFile" type="file"></label>
+    </form>
+    <div id="chips" aria-label="Loaded progression"></div>
+    <p class="msg" id="shape"></p>
+    <p class="msg" id="impMsg" role="status">Sample loaded. Press Copy chords in Chord Changes and paste here, or open or drop a MIDI file.</p>
+  </section>
+
+  <section class="unit" aria-label="Track">
+    <div class="scopebox"><canvas id="scope" role="img" aria-label="Timeline of generated notes for each of the five voices, eight bars at a time"></canvas></div>
+    <div class="transport">
+      <button id="play" type="button"><span class="tri" id="playIcon"></span><span id="playText">Play</span></button>
+      <div class="field meter"><span class="label">Output</span><div id="meter" aria-hidden="true"><div id="meterFill"></div></div></div>
+      <div class="field tempo">
+        <div class="lab"><label class="label" for="tempo">Tempo</label><span class="val" id="tempoVal"></span></div>
+        <input id="tempo" type="range" min="50" max="200" step="1">
+      </div>
+      <div class="field">
+        <label class="label" for="bpc">Bars per chord</label>
+        <select id="bpc"><option>1</option><option>2</option><option>4</option><option>8</option></select>
+      </div>
+      <div class="field">
+        <label class="label" for="seed">Seed</label>
+        <div class="seedrow"><input id="seed" type="text" inputmode="numeric" spellcheck="false"><button class="btn" id="dice" type="button">New seed</button></div>
+        <label class="check small"><input id="lockSound" type="checkbox"> Keep this sound</label>
+      </div>
+      <div class="field">
+        <span class="label">Starting points</span>
+        <div id="presets"></div>
+      </div>
+    </div>
+    <p class="msg" id="soundMsg" role="status">Can't hear it? Turn up your volume and check that this tab isn't muted. On an iPhone, also turn off silent mode.</p>
+  </section>
+
+  <section class="desk">
+    <div class="unit">
+      <h2>Behavior</h2>
+      <div id="macros"></div>
+    </div>
+    <div class="unit" style="align-content:start">
+      <h2>Voices</h2>
+      <div id="strips"></div>
+      <p class="msg">Each seed picks a sound for every voice. Tick Keep this sound to try new patterns with the same sounds, so tracks on an album share a palette.</p>
+      <p class="msg">Moves on this page land on the next bar and are kept in the take.</p>
+    </div>
+  </section>
+
+  <section class="unit" aria-label="Send to your DAW">
+    <h2>Into your DAW</h2>
+    <div class="out">
+      <div class="outcol">
+        <p><b>Every Play is recorded as a take</b>, including your moves. Export rebuilds it offline, so the audio is clean 24-bit with no dropouts and starts exactly on bar 1. Set your DAW to the same tempo and drop it in at a bar line.</p>
+        <div class="row">
+          <div class="field"><label class="label" for="src">What to export</label><select id="src"></select></div>
+        </div>
+        <div class="row">
+          <button class="btn solid" id="xMix" type="button">Save mix + MIDI</button>
+          <button class="btn" id="xStems" type="button">Save stems + MIDI</button>
+          <button class="btn" id="xMidi" type="button">Save MIDI only</button>
+        </div>
+        <p class="msg" id="xMsg" role="status" hidden></p>
+      </div>
+      <div class="outcol">
+        <p><b>On iPad, play it live in Drambo.</b> Copy a Mozaic script built from your chords and current settings, then paste it into Mozaic inside Drambo.</p>
+        <div class="row"><button class="btn" id="mozCopy" type="button">Copy Mozaic script</button></div>
+        <p class="msg" id="mozMsg" role="status" hidden></p>
+        <textarea id="mozBox" readonly rows="6" aria-label="Mozaic script" hidden></textarea>
+        <p><b>Feed it in live with MIDI.</b> Play your DAW's own synths from the engine. Low, Snap, Metal, Shards and Haze send on channels 1 to 5.</p>
+        <div class="row">
+          <button class="btn" id="midiConnect" type="button">Connect MIDI</button>
+          <div class="field" id="midiPick" hidden><label class="label" for="midiOut">Send to</label><select id="midiOut"></select></div>
+        </div>
+        <label class="check" id="silentRow" hidden><input id="silent" type="checkbox"> Silence this page's sound</label>
+        <p class="msg" id="midiMsg" role="status" hidden></p>
+        <p><b>Feed it in live as audio.</b> Set your computer's output to a loopback device such as BlackHole on Mac or VB-CABLE on Windows, then record that input in your DAW.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+/* ---------- Chords: same vocabulary as Chord Changes ---------- */
+const QUAL = { "":[0,4,7], m:[0,3,7], 5:[0,7], 6:[0,4,7,9], add9:[0,4,7,2], maj7:[0,4,7,11], maj9:[0,4,11,2], 7:[0,4,7,10], 9:[0,4,10,2], 13:[0,4,10,9], "7b9":[0,4,10,1], "7#9":[0,4,10,3], m6:[0,3,7,9], m7:[0,3,7,10], m9:[0,3,10,2], m11:[0,3,10,5], mMaj7:[0,3,7,11], dim:[0,3,6], dim7:[0,3,6,9], m7b5:[0,3,6,10], aug:[0,4,8], sus2:[0,2,7], sus4:[0,5,7], "7sus4":[0,5,7,10] };
+const ALIAS = { M:"", maj:"", major:"", min:"m", mi:"m", minor:"m", "-":"m", M7:"maj7", ma7:"maj7", "Δ":"maj7", "Δ7":"maj7", min7:"m7", mi7:"m7", "-7":"m7", "+":"aug", "°":"dim", o:"dim", "°7":"dim7", o7:"dim7", "ø":"m7b5", "ø7":"m7b5", "m7-5":"m7b5", min7b5:"m7b5", mM7:"mMaj7", mmaj7:"mMaj7", "m(maj7)":"mMaj7", minmaj7:"mMaj7", sus:"sus4", "7sus":"7sus4", M9:"maj9", min9:"m9", "-9":"m9", min6:"m6" };
+const NAT = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const NAMES = ["C","Db","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
+const pcOf = s => (NAT[s[0]] + (s[1] === "#" ? 1 : s[1] === "b" ? -1 : 0) + 12) % 12;
+function parseChord(raw) {
+  const t = (raw || "").trim().replace(/♯/g,"#").replace(/♭/g,"b");
+  const m = /^([A-Ga-g])([#b]?)(.*)$/.exec(t);
+  if (!m) return null;
+  const root = m[1].toUpperCase() + m[2];
+  let [q, bassRaw] = m[3].split("/");
+  q = q || "";
+  if (q in ALIAS) q = ALIAS[q];
+  if (!(q in QUAL)) return null;
+  let bassPc = pcOf(root);
+  if (bassRaw) { const b = /^([A-Ga-g])([#b]?)$/.exec(bassRaw); if (!b) return null; bassPc = pcOf(b[1].toUpperCase() + b[2]); }
+  const pc = pcOf(root);
+  return { sym: root + q + (bassRaw ? "/" + bassRaw : ""), pc, bassPc, q, pcs: QUAL[q].map(i => (pc + i) % 12) };
+}
+function parseProgression(text) {
+  const toks = (text || "").split(/[|,\n\s]+/).filter(Boolean);
+  const out = [], bad = [];
+  toks.forEach(t => { const c = parseChord(t); if (c) out.push(c); else bad.push(t); });
+  return { chords: out, bad };
+}
+/* ---------- MIDI file reading ---------- */
+function readMidi(buf) {
+  const b = new Uint8Array(buf), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const tag = o => String.fromCharCode(b[o], b[o+1], b[o+2], b[o+3]);
+  if (b.length < 14 || tag(0) !== "MThd") throw new Error("not midi");
+  const ppq = dv.getUint16(12); if (ppq & 0x8000) throw new Error("smpte");
+  const hlen = dv.getUint32(4); let p = 8 + hlen;
+  const markers = [], notes = []; let bpm = null;
+  while (p + 8 <= b.length) {
+    const len = dv.getUint32(p + 4), type = tag(p), end = Math.min(p + 8 + len, b.length);
+    if (type === "MTrk") {
+      let i = p + 8, t = 0, run = 0;
+      const vlq = () => { let v = 0, c; do { c = b[i++]; v = v * 128 + (c & 127); } while (c & 128 && i < end); return v; };
+      while (i < end) {
+        t += vlq();
+        let st = b[i];
+        if (st & 128) { i++; if (st < 0xF0) run = st; } else st = run;
+        if (st === 0xFF) { const k = b[i++], n = vlq();
+          if (k === 6 || k === 1) markers.push({ t, s: new TextDecoder().decode(b.subarray(i, i + n)) });
+          if (k === 0x51 && bpm === null) bpm = Math.round(60000000 / ((b[i]<<16)|(b[i+1]<<8)|b[i+2]));
+          i += n;
+        } else if (st === 0xF0 || st === 0xF7) { i += vlq(); }
+        else { const hi = st & 0xF0, two = hi !== 0xC0 && hi !== 0xD0, d1 = b[i++], d2 = two ? b[i++] : 0;
+          if (hi === 0x90 && d2 > 0) notes.push({ t, n: d1 }); }
+      }
+    }
+    p = end;
+  }
+  const chords = markers.sort((a,c) => a.t - c.t).map(m => parseChord(m.s)).filter(Boolean);
+  if (chords.length) return { chords, bpm, how: "chord markers" };
+  /* No chord names in the file: work them out bar by bar from the notes. */
+  const bars = new Map(), BAR = ppq * 4;
+  notes.forEach(x => { const k = Math.floor(x.t / BAR); if (!bars.has(k)) bars.set(k, []); bars.get(k).push(x.n); });
+  const got = [];
+  [...bars.keys()].sort((a,c) => a - c).forEach(k => { const c = guessChord(bars.get(k)); if (c && (!got.length || got[got.length-1].sym !== c.sym)) got.push(c); });
+  return { chords: got, bpm, how: "the notes" };
+}
+function guessChord(ns) {
+  const set = new Set(ns.map(n => n % 12)), lowest = Math.min(...ns) % 12;
+  let best = null, bs = -1e9;
+  for (let r = 0; r < 12; r++) for (const q in QUAL) {
+    const tpl = QUAL[q].map(i => (r + i) % 12);
+    const hit = tpl.filter(x => set.has(x)).length, miss = tpl.length - hit, extra = set.size - hit;
+    const s = hit * 2 - miss * 2 - extra * 1.5 + (r === lowest ? 1.2 : 0) - (tpl.length > 3 ? .1 : 0);
+    if (s > bs) { bs = s; best = NAMES[r] + q; }
+  }
+  return parseChord(best);
+}
+/* ---------- Seeded generator ---------- */
+const VOICES = [
+  { id:"low", name:"Low", gain:.85, rev:.05, dly:.04, drive:.7 },
+  { id:"snap", name:"Snap", gain:.5, rev:.22, dly:.2, drive:.9 },
+  { id:"metal", name:"Metal", gain:.27, rev:.4, dly:.34, drive:.6 },
+  { id:"shards", name:"Shards", gain:.21, rev:.36, dly:.42, drive:.8 },
+  { id:"haze", name:"Haze", gain:.065, rev:.75, dly:.12, drive:.35 },
+];
+const VI = Object.fromEntries(VOICES.map((v,i) => [v.id, i]));
+function rngFrom(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function euclid(k, n, rot) {
+  const out = []; k = Math.max(0, Math.min(k, n));
+  for (let i = 0; i < n; i++) out.push(Math.floor((i + 1) * k / n) !== Math.floor(i * k / n));
+  return out.map((_, i) => out[(i + rot) % n]);
+}
+const DIVS_EVEN = { low:[8,16,16,12], snap:[16,24,32,16,12], metal:[16,24,32,12,20], shards:[8,12,16,16,6] };
+const DIVS_ODD = { low:[10,14,12,9], snap:[20,28,14,18,15], metal:[20,28,18,22,26,30], shards:[10,14,11,13,9] };
+/* Sound palettes: each seed picks one recipe per voice plus its character. */
+const KINDS = {
+  low: [["drop","Pitch-drop sine"],["fm","FM growl"],["thump","Filtered square"],["click","Clicky sub"]],
+  snap: [["noise","Filtered noise"],["tick","Metal tick"],["ring","Resonant ping"],["crush","Crushed rim"]],
+  metal: [["fm","FM bell"],["ring","Ring mod"],["glass","Glass partials"],["chime","Soft chime"]],
+  shards: [["saw","Detuned saw"],["pluck","FM pluck"],["chirp","Pulse chirp"],["vowel","Vowel saw"]],
+  haze: [["saw","Saw pad"],["glass","Glass pad"],["wind","Tuned wind"],["drone","FM drone"]],
+};
+const TRIM = { low:{drop:1,fm:1.05,thump:.65,click:1}, snap:{noise:1,tick:.45,ring:.31,crush:.42}, metal:{fm:1,ring:1.4,glass:.79,chime:.62}, shards:{saw:1,pluck:.91,chirp:.84,vowel:6}, haze:{saw:1,glass:1.06,wind:28,drone:.74} };
+function makePalette(seed, prof) {
+  const r = rngFrom((Math.imul(seed >>> 0, 2654435761) ^ 0x5bd1e995) >>> 0), pal = {}, dark = prof ? prof.dark : .5;
+  VOICES.forEach(v => { const [kind, name] = KINDS[v.id][Math.floor(r() * 4)];
+    pal[v.id] = { kind, name, bright: Math.max(0, Math.min(1, .1 + r() * .8 + (.5 - dark) * .3)), decay: .6 + r(), a: r(), b: r() }; });
+  const RAT = [1.41,2.76,3.33,5.19,7.03,1.73,2.41,3.89,4.52,6.27,1.19,2.2];
+  pal.metal.ratios = [0,1,2].map(() => RAT[Math.floor(r() * RAT.length)]);
+  pal.shards.formant = [[730,1090],[270,2290],[530,1840],[300,870],[660,1700],[390,2300]][Math.floor(r() * 6)];
+  pal.dly = [.75,.5,.375,.6667,1,1.5][Math.floor(r() * 6)]; pal.fbk = .3 + r() * .3; pal.dlyTone = 700 + r() * 2200;
+  return pal;
+}
+/* Chord reading: tension, darkness, root motion and colour shape the track. */
+const QT = { "":0, m:.15, 5:0, 6:.1, add9:.15, maj7:.2, maj9:.25, m6:.2, m7:.2, m9:.3, m11:.35, sus2:.2, sus4:.25, "7sus4":.35, 7:.5, 9:.55, 13:.6, mMaj7:.6, m7b5:.7, aug:.75, dim:.75, dim7:.85, "7b9":.85, "7#9":.9 };
+const MINORISH = new Set(["m","m6","m7","m9","m11","mMaj7","dim","dim7","m7b5","7b9","7#9"]);
+const chordTension = c => Math.min(1, QT[c.q] + (c.bassPc !== c.pc ? .1 : 0));
+function profileOf(chords) {
+  const n = chords.length, tension = chords.reduce((t, c) => t + chordTension(c), 0) / n;
+  const dark = chords.filter(c => MINORISH.has(c.q)).length / n;
+  let mv = 0; for (let i = 0; i < n; i++) { const k = (chords[(i + 1) % n].pc - chords[i].pc + 12) % 12, f = (k * 7) % 12; mv += Math.min(f, 12 - f); }
+  const motion = n > 1 ? mv / n / 6 : 0, rich = new Set(chords.flatMap(c => c.pcs)).size / 12;
+  return { n, tension, dark, motion, rich, odd: n % 2 === 1 || motion > .55 };
+}
+const biasFor = pr => ({ density:.3 * (.5 - pr.dark), fracture:.35 * pr.tension - .1, mutate:.25 * pr.tension - .05, warp:.3 * pr.motion - .08, evolve:.35 * pr.motion - .08, drift:.35 * (pr.rich - .5), space:.2 * (pr.dark - .5) });
+function cycleBars(n, bpc) { let c = n * bpc; while (c < 4) c *= 2; return Math.min(c, 16); }
+function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const mixSeed = (seed, chords) => ((seed >>> 0) ^ hashStr(chords.map(c => c.sym).join(" "))) >>> 0;
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const DENS = { low:d => .1+.2*d, snap:d => .1+.34*d, metal:d => .16+.5*d, shards:d => .08+.3*d };
+class Gen {
+  constructor(seed, chords, pal) { this.setChords(chords); this.r = rngFrom(mixSeed(seed, chords)); this.pal = pal; this.i = 0; this.secLeft = 0; this.sec = null; this.cfg = {}; this.motif = [0,2,1]; this.mp = 0; this.voicing = null; this.first = true; }
+  reseed(seed) { this.r = rngFrom(mixSeed(seed, this.chords)); this.secLeft = 0; }
+  setChords(chords) { this.chords = chords; this.prof = profileOf(chords); this.bias = biasFor(this.prof); }
+  eff(P, ch) {
+    const o = { ...P };
+    for (const k in this.bias) o[k] = clamp01(P[k] + this.bias[k]);
+    o.fracture = clamp01(o.fracture + .35 * (chordTension(ch) - this.prof.tension));
+    return o;
+  }
+  pick(a) { return a[Math.floor(this.r() * a.length)]; }
+  section(P) {
+    const r = this.r;
+    this.secLeft = Math.max(2, Math.min(16, Math.round(cycleBars(this.prof.n, P.bpc) * this.pick(P.evolve > .6 ? [.5,1,1] : [1,1,2]))));
+    const mask = {};
+    if (this.first) { mask.haze = true; mask.metal = true; mask.shards = r() < .5; mask.low = true; mask.snap = false; this.first = false; this.secLeft = 2; }
+    else {
+      let n = 0;
+      VOICES.forEach(v => { mask[v.id] = r() < .42 + .45 * P.density; if (mask[v.id]) n++; });
+      if (n < 2) { mask.metal = true; mask.low = true; }
+      if (r() < .12 * P.evolve) { mask.low = mask.snap = false; mask.haze = true; mask.shards = true; }
+    }
+    this.mask = mask;
+    this.warpK = this.pick([1,1,2,2,3]); this.warpPhi = r() * 6.283;
+    ["low","snap","metal","shards"].forEach(id => {
+      const old = this.cfg[id];
+      if (old && r() < .45 * (1 - P.evolve)) return;
+      const div = this.pick(r() < (this.prof.odd ? .7 : .3) ? DIVS_ODD[id] : DIVS_EVEN[id]);
+      const cycle = Math.max(3, Math.round(div * (.45 + r() * 1.7)));
+      const pulses = Math.max(1, Math.round(cycle * DENS[id](P.density) * (.75 + r() * .5)));
+      this.cfg[id] = { div, cycle, pat: euclid(pulses, cycle, Math.floor(r() * cycle)), c: 0, phi: r() * .9, pulses };
+    });
+    this.motif = Array.from({length: 3 + Math.floor(r() * 4)}, () => Math.floor(r() * 7));
+  }
+  pool(ch, P) {
+    const add = [];
+    if (P.drift > .3) add.push(2);
+    if (P.drift > .55) add.push(this.pick([5,6]));
+    if (P.drift > .75) add.push(this.pick([1,8,9,11]));
+    return [...new Set([...ch.pcs, ...add.map(i => (ch.pc + i) % 12)])];
+  }
+  note(pool, lo, hi, idx) {
+    const all = [];
+    for (let m = lo; m <= hi; m++) if (pool.includes(m % 12)) all.push(m);
+    if (!all.length) return lo;
+    return all[((idx % all.length) + all.length) % all.length];
+  }
+  next(P, bpm, levels) {
+    const r = this.r, i = this.i++;
+    const bpc = P.bpc, idx = Math.floor(i / bpc) % this.chords.length, ch = this.chords[idx];
+    P = this.eff(P, ch);
+    if (this.secLeft <= 0) this.section(P);
+    this.secLeft--;
+    const sh = Math.round(this.prof.dark * 7), up = Math.round((1 - this.prof.dark) * 4);
+    const pool = this.pool(ch, P), evs = [];
+    const A = P.warp * .82, k = this.warpK;
+    const warp = (x, phi) => { const f = u => u + A * Math.sin(6.283 * k * u + this.warpPhi + phi) / (6.283 * k); return x + (f(x) - x) - (f(0)); };
+    const clampBeat = t => Math.max(0, Math.min(3.995, t));
+    const emit = (id, t, d, n, vel) => evs.push({ v:id, t, d, n, vel:Math.min(1, vel), x:r(), y:r(), z:r(), pan:(r()-.5) * (id === "low" ? .15 : 1.5) });
+    ["low","snap","metal","shards"].forEach(id => {
+      const c = this.cfg[id];
+      for (let s = 0; s < c.div; s++) {
+        const pos = c.c++ % c.cycle;
+        if (pos === 0 && r() < P.mutate * .75) {
+          const flips = 1 + Math.floor(r() * (1 + P.mutate * 3));
+          for (let f = 0; f < flips; f++) { const q = Math.floor(r() * c.cycle), on = c.pat.filter(Boolean).length; if (!c.pat[q] && on >= Math.max(c.pulses * 1.6, c.pulses + 2)) continue; c.pat[q] = !c.pat[q]; }
+          if (id === "shards") this.motif[Math.floor(r() * this.motif.length)] = Math.floor(r() * 7);
+        }
+        if (!c.pat[pos] || !this.mask[id]) continue;
+        const t = clampBeat(warp(s / c.div, c.phi) * 4), vel = .5 + .5 * r();
+        const stepB = 4 / c.div;
+        const pitch = () => {
+          if (id === "low") { const base = 31 + ((ch.bassPc - 7 + 12) % 12); return r() < .1 + P.drift * .2 ? base + (r() < .5 ? 7 : 12) : base; }
+          if (id === "snap") return 60 + Math.floor(r() * 12);
+          if (id === "metal") return this.note(pool, 72 - sh, 98 - sh, Math.floor(r() * 12));
+          let n = this.note(pool, 55 + up, 84 + up, this.motif[this.mp++ % this.motif.length] + (P.drift > .4 && r() < .3 ? 5 : 0));
+          if (P.drift > .85 && r() < .1) n += r() < .5 ? 1 : -1;
+          return n;
+        };
+        const dur = id === "low" ? (r() < .3 ? .6 + r() * 1.4 : .25 + r() * .3) : id === "shards" ? stepB * (.6 + r() * 2.2) : stepB * .5;
+        if (id !== "low" && r() < P.fracture * .24) {
+          const n = 3 + Math.floor(r() * (3 + 11 * P.fracture)), span = stepB * (1 + r() * 2.4), e = r() < .5 ? .55 + r() * .4 : 1.4 + r() * 1.2;
+          const rise = r() < .5, p0 = pitch(), walk = r() < .5 ? 0 : this.pick([-1,1]);
+          for (let j = 0; j < n; j++) {
+            const tj = t + span * Math.pow(j / n, e);
+            if (tj >= 3.995) break;
+            const nn = id === "snap" ? p0 : this.note(pool, id === "metal" ? 72 - sh : 55 + up, id === "metal" ? 98 - sh : 84 + up, pool.length * 2 + j * walk + (p0 % 7));
+            emit(id, tj, span / n * .8, walk ? nn : p0, vel * (rise ? .35 + .65 * j / n : 1 - .75 * j / n));
+          }
+        } else emit(id, t, dur, pitch(), vel);
+      }
+    });
+    /* Pulse: unwarped hits on the beat, so the listed tempo can be felt. */
+    if (P.pulse > 0) for (let q = 0; q < 4; q++) {
+      if ((this.mask.low || P.pulse > .6) && r() < (q === 0 ? .4 + P.pulse : P.pulse * .85)) emit("low", q, .3, 31 + ((ch.bassPc - 7 + 12) % 12), .85);
+      if (this.mask.snap && q % 2 && r() < P.pulse * .6) emit("snap", q, .1, 60 + Math.floor(r() * 12), .8);
+    }
+    /* Buffer-style stutter: grab a slice of this bar and repeat it over what follows. */
+    let out = evs;
+    if (r() < P.fracture * .45) {
+      const L = this.pick([.125,.1667,.25,.3333]), a = 1 + r() * 2, reps = 2 + Math.floor(r() * 5), end = Math.min(3.995, a + L * (reps + 1));
+      const slice = evs.filter(e => e.t >= a && e.t < a + L);
+      out = evs.filter(e => e.t < a + L || e.t >= end);
+      for (let j = 1; j <= reps; j++) slice.forEach(e => { const t = e.t + L * j; if (t < end) out.push({ ...e, t, d:Math.min(e.d, L), vel:e.vel * Math.pow(.9, j) }); });
+    }
+    if (r() < P.fracture * .16) { const a = Math.floor(r() * 4), w = this.pick([.5,1]); out = out.filter(e => e.v === "low" || e.t < a || e.t >= a + w); }
+    /* Haze holds the chord, voiced close to the one before it. */
+    if (i % bpc === 0 && this.mask.haze) {
+      const prev = Math.max(54, Math.min(68, this.voicing ? this.voicing.reduce((s,n) => s+n,0) / this.voicing.length : 62));
+      const tones = ch.pcs.slice(0, 4).map(pc => { let n = 48 + ((pc - 48 % 12 + 12) % 12); while (n < prev - 6) n += 12; while (n > prev + 6) n -= 12; return n; });
+      this.voicing = tones;
+      tones.forEach(n => out.push({ v:"haze", t:0, d:bpc * 4 + .5, n, vel:.7 + r() * .3, x:r(), y:r(), z:r(), pan:(r()-.5) * .9 }));
+    }
+    out.sort((a,b) => a.t - b.t);
+    return { i, bpm, chord:ch.sym, idx, newChord: i % bpc === 0, evs:out, grit:P.grit, space:P.space, levels:levels.slice(), pal:this.pal };
+  }
+}
+/* ---------- Audio ---------- */
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const curves = {};
+function curve(drive) {
+  const key = drive.toFixed(2);
+  if (curves[key]) return curves[key];
+  const c = new Float32Array(2049), steps = 14 - drive * 9;
+  for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, soft = Math.tanh(x * (2 + drive * 9)); c[i] = soft * .65 + Math.round(x * steps) / steps * .35; }
+  return curves[key] = c;
+}
+let irData = null;
+function impulse(ctx) {
+  const n = Math.floor(ctx.sampleRate * 3.4), b = ctx.createBuffer(2, n, ctx.sampleRate);
+  if (!irData || irData[0].length !== n) { const rn = rngFrom(4242); irData = [0,1].map(() => { const d = new Float32Array(n); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n, cut = .55 - .45 * t; lp += cut * ((rn()*2-1) - lp); d[i] = lp * Math.pow(1 - t, 3.2) * (i < 800 ? i / 800 : 1); } let e = 0; for (let i = 0; i < n; i++) e += d[i] * d[i]; const k = 1 / Math.sqrt(e); for (let i = 0; i < n; i++) d[i] *= k; return d; }); }
+  b.copyToChannel(irData[0], 0); b.copyToChannel(irData[1], 1);
+  return b;
+}
+function noiseBuf(ctx) { const n = ctx.sampleRate * 2, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0), rn = rngFrom(99); for (let i = 0; i < n; i++) d[i] = rn()*2-1; return b; }
+function makeGraph(ctx, limit) {
+  const g = { ctx, noise: noiseBuf(ctx), inputs:{}, wet:{}, dry:{}, lvl:{}, sendR:{}, sendD:{} };
+  const sum = ctx.createGain(); g.sum = sum;
+  const conv = ctx.createConvolver(); conv.normalize = false; conv.buffer = impulse(ctx);
+  const revIn = ctx.createGain(), revOut = ctx.createGain(); revOut.gain.value = .55;
+  revIn.connect(conv); conv.connect(revOut); revOut.connect(sum);
+  const dIn = ctx.createGain(), dl = ctx.createDelay(4), dr = ctx.createDelay(4), fb = ctx.createGain(), hp = ctx.createBiquadFilter(), mg = ctx.createChannelMerger(2);
+  fb.gain.value = .46; hp.type = "bandpass"; hp.frequency.value = 1400; hp.Q.value = .5;
+  dIn.connect(hp); hp.connect(dl); dl.connect(dr); dr.connect(fb); fb.connect(hp);
+  dl.connect(mg, 0, 0); dr.connect(mg, 0, 1); mg.connect(sum); g.dl = dl; g.dr = dr; g.fb = fb; g.hp = hp;
+  VOICES.forEach(v => {
+    const inp = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain(), sh = ctx.createWaveShaper(), lvl = ctx.createGain(), sR = ctx.createGain(), sD = ctx.createGain();
+    sh.curve = curve(v.drive); 
+    inp.connect(dry); inp.connect(sh); sh.connect(wet); dry.connect(lvl); wet.connect(lvl);
+    lvl.connect(sum); lvl.connect(sR); lvl.connect(sD); sR.connect(revIn); sD.connect(dIn);
+    Object.assign(g, {}); g.inputs[v.id] = inp; g.wet[v.id] = wet; g.dry[v.id] = dry; g.lvl[v.id] = lvl; g.sendR[v.id] = sR; g.sendD[v.id] = sD;
+  });
+  const out = ctx.createGain(); g.out = out;
+  if (limit) { const c = ctx.createDynamicsCompressor(); c.threshold.value = -10; c.ratio.value = 6; c.attack.value = .004; c.release.value = .14; c.knee.value = 8; sum.connect(c); c.connect(out); }
+  else sum.connect(out);
+  if (limit && ctx.createAnalyser) { g.an = ctx.createAnalyser(); g.an.fftSize = 1024; g.buf = new Float32Array(1024); sum.connect(g.an); }
+  out.connect(ctx.destination);
+  return g;
+}
+function applyBar(g, bar, when, spb) {
+  const seen = g.seen || (g.seen = {});
+  const set = (key, param, val, tc) => { if (seen[key] === val) return; seen[key] = val; param.setTargetAtTime(val, when, tc); };
+  VOICES.forEach((v, i) => {
+    set("w" + i, g.wet[v.id].gain, bar.grit, .015);
+    set("d" + i, g.dry[v.id].gain, 1 - bar.grit * .72, .015);
+    set("l" + i, g.lvl[v.id].gain, bar.levels[i], .015);
+    set("r" + i, g.sendR[v.id].gain, v.rev * bar.space * 1.6, .015);
+    set("s" + i, g.sendD[v.id].gain, v.dly * bar.space * 1.5, .015);
+  });
+  const pal = bar.pal || {}, dt = Math.min(1.9, spb * (pal.dly || .75));
+  set("dl", g.dl.delayTime, dt, .02); set("dr", g.dr.delayTime, dt, .02);
+  if (pal.fbk) { set("fb", g.fb.gain, pal.fbk, .05); set("hp", g.hp.frequency, pal.dlyTone, .05); }
+}
+function playEv(g, e, w, spb, pal) {
+  const ctx = g.ctx, V = VOICES[VI[e.v]], parts = [], P = pal[e.v], K = P.kind, B = P.bright, D = P.decay;
+  /* Live notes unplug themselves when they end, so long sessions don't pile up audio nodes. */
+  const reap = src => { if (g.isLive) src.onended = () => parts.forEach(n => { try { n.disconnect(); } catch (x) {} }); };
+  const keep = n => { parts.push(n); return n; };
+  const osc = (type, fr) => { const o = keep(ctx.createOscillator()); o.type = type; o.frequency.value = Math.min(18000, fr); return o; };
+  const filt = (type, fr, q) => { const x = keep(ctx.createBiquadFilter()); x.type = type; x.frequency.value = Math.min(18000, fr); x.Q.value = q; return x; };
+  const gn = v => { const x = keep(ctx.createGain()); x.gain.value = v; return x; };
+  const pan = v => { const x = keep(ctx.createStereoPanner()); x.pan.value = Math.max(-1, Math.min(1, v)); return x; };
+  const noise = () => { const x = keep(ctx.createBufferSource()); x.buffer = g.noise; x.loop = true; return x; };
+  const run = (src, t1) => { src.start(w); src.stop(t1); };
+  let dest = g.inputs[e.v];
+  if (e.v !== "haze") { const p = pan(e.pan); p.connect(dest); dest = p; }
+  const amp = gn(1); amp.connect(dest);
+  const peak = Math.max(.0008, V.gain * e.vel * (TRIM[e.v][K] || 1)), f = mtof(e.n);
+  const env = (len, atk) => { amp.gain.setValueAtTime(.0001, w); amp.gain.exponentialRampToValueAtTime(peak, w + atk); amp.gain.exponentialRampToValueAtTime(.0002, w + atk + len); };
+  if (e.v === "low") {
+    const len = Math.max(.09, Math.min(1.8, e.d * spb * D)), end = w + len + .05;
+    if (K === "fm") {
+      const c = osc("sine", f), m = osc("sine", f * [.5,1,2][Math.floor(P.a * 3)]), ix = gn(0);
+      ix.gain.setValueAtTime(f * (1.5 + 4 * B) * (.4 + e.y), w); ix.gain.exponentialRampToValueAtTime(f * .05, w + len * .7);
+      m.connect(ix); ix.connect(c.frequency); c.connect(amp); reap(c); run(c, end); run(m, end);
+    } else if (K === "thump") {
+      const o = osc("square", f), lp = filt("lowpass", f * 4, 4 + 8 * P.a);
+      lp.frequency.setValueAtTime(Math.min(18000, f * (3 + 9 * B) * (1 + e.x)), w); lp.frequency.exponentialRampToValueAtTime(f * 1.2, w + .06 + .1 * e.y);
+      o.connect(lp); lp.connect(amp); reap(o); run(o, end);
+    } else {
+      const o = osc("sine", f);
+      o.frequency.setValueAtTime(f * (2 + 5 * e.x * e.x) * (.6 + .8 * P.a), w); o.frequency.exponentialRampToValueAtTime(f, w + .03 + .05 * e.y);
+      o.connect(amp); reap(o); run(o, end);
+      if (K === "click") { const n = noise(), h = filt("highpass", 2500 + 5000 * B, .7), cg = gn(0); n.connect(h); h.connect(cg); cg.connect(amp); cg.gain.setValueAtTime(.9, w); cg.gain.exponentialRampToValueAtTime(.001, w + .012); n.start(w, e.x); n.stop(w + .03); }
+    }
+    env(len, .002);
+  } else if (e.v === "snap") {
+    const len = (.012 + e.z * e.z * .15) * D;
+    if (K === "tick") {
+      const f1 = 1800 * Math.pow(2, e.x * 2.2) * (.7 + .6 * B), hp = filt("highpass", 1500, .7);
+      [1, 1.47 + .6 * P.a].forEach((k, j) => { const o = osc("square", f1 * k); o.connect(hp); if (!j) reap(o); run(o, w + len + .03); });
+      hp.connect(amp); env(len * .5 + .005, .0005);
+    } else if (K === "ring") {
+      const fr = 300 * Math.pow(2, e.x * 3) * (.7 + .6 * B), o = osc(P.a > .5 ? "triangle" : "sine", fr), n = noise(), gate = gn(0), bp = filt("bandpass", fr * 2.3, 12), L = len * 2 + .08;
+      o.frequency.setValueAtTime(fr * 1.6, w); o.frequency.exponentialRampToValueAtTime(fr, w + .006);
+      gate.gain.setValueAtTime(.6, w); gate.gain.exponentialRampToValueAtTime(.001, w + .006);
+      o.connect(amp); n.connect(gate); gate.connect(bp); bp.connect(amp); reap(o); run(o, w + L + .05); n.start(w, e.x * 1.5); n.stop(w + .02); env(L, .001);
+    } else if (K === "crush") {
+      const o = osc("square", 900 + e.x * 1500 * B), n = noise(), bp = filt("bandpass", 2500 + e.z * 3000, 2);
+      o.frequency.setValueAtTime(900 + e.x * 1500 * B, w); o.frequency.exponentialRampToValueAtTime(90 + e.y * 160, w + .025 + .02 * P.a);
+      o.connect(amp); n.connect(bp); bp.connect(amp); reap(o); run(o, w + len + .04); n.start(w, e.x); n.stop(w + len + .03); env(len * .7 + .01, .0005);
+    } else {
+      const n = noise(), bp = filt("bandpass", 700 * Math.pow(2, e.x * 3.6) * (.6 + .8 * B), 1 + e.y * e.y * 18);
+      n.connect(bp); bp.connect(amp); env(len, .001); reap(n); n.start(w, e.x * 1.7); n.stop(w + len + .03);
+      if (e.y > .62) { const o = osc("triangle", 260 + e.z * 1400); o.frequency.setValueAtTime(260 + e.z * 1400, w); o.frequency.exponentialRampToValueAtTime(120 + e.z * 300, w + .03); o.connect(amp); run(o, w + .05); }
+    }
+  } else if (e.v === "metal") {
+    const len = (.03 + e.z * e.z * .5) * D, R = P.ratios[Math.floor(e.x * 3)];
+    if (K === "ring") {
+      const c = osc("sine", f), m = osc(B > .5 ? "triangle" : "sine", f * R), rm = gn(0);
+      c.connect(rm); m.connect(rm.gain); rm.connect(amp); env(len, .001); reap(c); run(c, w + len + .03); run(m, w + len + .03);
+    } else if (K === "glass") {
+      [1, R * .7 + .6, R * 1.3 + .9].forEach((k, j) => {
+        const o = osc("sine", f * k), pg = gn(0), L = len * (1.6 - j * .45) + .05;
+        pg.gain.setValueAtTime(.0001, w); pg.gain.exponentialRampToValueAtTime([1, .5, .3][j] * (j ? B + .3 : 1), w + .002); pg.gain.exponentialRampToValueAtTime(.0001, w + L);
+        o.connect(pg); pg.connect(amp); if (!j) reap(o); run(o, w + L + .03);
+      });
+      amp.gain.setValueAtTime(peak, w);
+    } else {
+      const ch = K === "chime", RR = ch ? [2,3,4][Math.floor(e.x * 3)] : R, L = ch ? len * 1.8 + .1 : len;
+      const c = osc("sine", f), m = osc("sine", f * RR), ix = gn(0);
+      ix.gain.setValueAtTime(f * RR * (ch ? .3 + .8 * e.y : .5 + 2.6 * e.y) * (.6 + .8 * B), w); ix.gain.exponentialRampToValueAtTime(f * .03, w + L * .7);
+      m.connect(ix); ix.connect(c.frequency); c.connect(amp); env(L, .001); reap(c); run(c, w + L + .03); run(m, w + L + .03);
+    }
+  } else if (e.v === "shards") {
+    const len = Math.max(.05, Math.min(.65, e.d * spb * D)), end = w + len + .05;
+    if (K === "pluck") {
+      const m = osc("sine", f * [1,2,3,.5][Math.floor(P.a * 4)]), ix = gn(0);
+      ix.gain.setValueAtTime(f * (2 + 6 * B) * (.4 + e.y), w); ix.gain.exponentialRampToValueAtTime(f * .02, w + .04 + .12 * e.x); m.connect(ix);
+      [-1,1].forEach(d => { const c = osc(P.b > .5 ? "triangle" : "sine", f), pn = pan(d * .6); c.detune.value = d * (3 + e.x * 8); ix.connect(c.frequency); c.connect(pn); pn.connect(amp); if (d > 0) reap(c); run(c, end); });
+      run(m, end);
+    } else if (K === "chirp") {
+      [-1,1].forEach(d => { const o = osc("square", f), lp = filt("lowpass", f * (4 + 8 * B), 2 + 4 * e.y), pn = pan(d * .65);
+        o.frequency.setValueAtTime(f * (1.5 + 2.5 * P.a), w); o.frequency.exponentialRampToValueAtTime(f, w + .015 + .04 * e.x); o.detune.value = d * (4 + e.x * 10);
+        o.connect(lp); lp.connect(pn); pn.connect(amp); if (d > 0) reap(o); run(o, end); });
+    } else if (K === "vowel") {
+      const [F1, F2] = P.formant;
+      [-1,1].forEach(d => { const o = osc("sawtooth", f), pn = pan(d * .7); o.detune.value = d * (3 + e.x * 9);
+        [F1 * (1 + d * .04), F2 * (1 - d * .04)].forEach(F => { const bp = filt("bandpass", F * (.8 + .4 * B), 5 + 7 * e.y); o.connect(bp); bp.connect(pn); });
+        pn.connect(amp); if (d > 0) reap(o); run(o, end); });
+    } else {
+      const type = e.y > .5 ? "sawtooth" : "square";
+      [-1,1].forEach(d => { const o = osc(type, f), lp = filt("lowpass", f, 3 + e.y * 13), pn = pan(d * .7);
+        lp.frequency.setValueAtTime(Math.min(16000, f * (3 + 12 * e.x) * (1 + d * .12) * (.6 + .8 * B)), w); lp.frequency.exponentialRampToValueAtTime(f * 1.15, w + len);
+        o.detune.value = d * (2 + e.x * 13); o.connect(lp); lp.connect(pn); pn.connect(amp); if (d > 0) reap(o); run(o, end); });
+    }
+    env(len, .002);
+  } else {
+    const dur = e.d * spb, atk = Math.min(1.4, dur * .25) * (.5 + P.a), stopAt = w + dur + 1.6 * D;
+    if (K === "glass") {
+      const trem = osc("sine", .5 + e.x * 3), tg = gn(.25), mix = gn(.75); trem.connect(tg); tg.connect(mix.gain); mix.connect(amp);
+      [-1,1].forEach(d => { const o = osc(d < 0 ? "sine" : "triangle", d < 0 ? f : f * 2), pn = pan(d * .75); o.detune.value = d * (3 + e.x * 6); o.connect(pn); pn.connect(mix); run(o, stopAt); });
+      reap(trem); run(trem, stopAt);
+    } else if (K === "wind") {
+      [-1,1].forEach(d => { const n = noise(), bp = filt("bandpass", f * (d < 0 ? 1 : 2.003), 20 + 40 * P.b), pn = pan(d * .8);
+        n.connect(bp); bp.connect(pn); pn.connect(amp); if (d > 0) reap(n); n.start(w, (e.x + d * .3 + 1) % 1.9); n.stop(stopAt); });
+    } else if (K === "drone") {
+      const m = osc("sine", f * (P.b > .5 ? 2 : 1)), ix = gn(f * (.3 + .8 * B)), lfo = osc("sine", .05 + e.x * .2), lg = gn(f * (.1 + .4 * B));
+      lfo.connect(lg); lg.connect(ix.gain); m.connect(ix);
+      [-1,1].forEach(d => { const c = osc("sine", f), pn = pan(d * .8); c.detune.value = d * (4 + e.x * 7); ix.connect(c.frequency); c.connect(pn); pn.connect(amp); run(c, stopAt); });
+      reap(lfo); run(m, stopAt); run(lfo, stopAt);
+    } else {
+      const lfo = osc("sine", .07 + e.x * .4), lg = gn(180 + e.z * 500); lfo.connect(lg);
+      [-1,1].forEach(d => { const o = osc("sawtooth", f), lp = filt("lowpass", (340 + e.y * 1000) * (1 + d * .1) * (.6 + .8 * B), 2 + e.y * 5), pn = pan(d * .8 + e.pan * .3);
+        lg.connect(lp.frequency); o.detune.value = d * (5 + e.x * 9); o.connect(lp); lp.connect(pn); pn.connect(amp); run(o, stopAt); });
+      reap(lfo); run(lfo, stopAt);
+    }
+    amp.gain.setValueAtTime(.0001, w); amp.gain.exponentialRampToValueAtTime(peak, w + atk);
+    amp.gain.setValueAtTime(peak, w + dur); amp.gain.exponentialRampToValueAtTime(.0002, stopAt - .02);
+  }
+}
+function scheduleBar(g, bar, when, only) {
+  const spb = 60 / bar.bpm;
+  applyBar(g, bar, when, spb);
+  bar.evs.forEach((e, i) => { if ((!only || e.v === only) && bar.levels[VI[e.v]] > 0) playEv(g, e, when + e.t * spb, spb, bar.pal || curPal()); });
+}
+/* ---------- State ---------- */
+const MACROS = [
+  ["density","Density","How many hits each voice plays."],
+  ["mutate","Mutate","How quickly patterns rewrite themselves."],
+  ["fracture","Fracture","Rolls, stutters and sudden gaps."],
+  ["pulse","Pulse","Adds hits on the beat so the tempo is easier to feel."],
+  ["warp","Warp","Bends time inside the bar, off the grid."],
+  ["drift","Drift","How far the notes stray from your chords."],
+  ["evolve","Evolve","How often the arrangement changes."],
+  ["grit","Grit","Saturation and bit reduction."],
+  ["space","Space","Delay and reverb."],
+];
+const PRESETS = {
+  "Slow Lattice": { density:.5, mutate:.35, fracture:.35, pulse:.4, warp:.65, drift:.55, evolve:.45, grit:.25, space:.5, tempo:82, bpc:2 },
+  "Cold Room": { density:.32, mutate:.25, fracture:.2, pulse:.25, warp:.3, drift:.35, evolve:.3, grit:.12, space:.75, tempo:94, bpc:4 },
+  "Machine Fever": { density:.78, mutate:.6, fracture:.7, pulse:.65, warp:.5, drift:.4, evolve:.65, grit:.6, space:.25, tempo:148, bpc:1 },
+  "Snapped Wire": { density:.6, mutate:.82, fracture:.92, pulse:.4, warp:.4, drift:.8, evolve:.8, grit:.75, space:.35, tempo:126, bpc:2 },
+};
+const SAMPLE = "Am7 | Fmaj7 | Dm9 | E7";
+const S = { P:{}, tempo:82, seed:48151, chords:parseProgression(SAMPLE).chords, text:SAMPLE, levels:VOICES.map(() => .9), mutes:VOICES.map(() => false), playing:false, take:null, preview:[], preset:"Slow Lattice", palSeed:48151, lock:false };
+Object.assign(S.P, PRESETS["Slow Lattice"]); S.P.bpc = 2;
+function store() { try { localStorage.setItem("fracture", JSON.stringify({ text:S.text, seed:S.seed, palSeed:S.palSeed, lock:S.lock })); } catch (e) {} }
+try { const v = JSON.parse(localStorage.getItem("fracture") || "null"); if (v) { const p = parseProgression(v.text); if (p.chords.length && !p.bad.length) { S.text = v.text; S.chords = p.chords; } if (v.seed) S.seed = v.seed; S.palSeed = v.palSeed || S.seed; S.lock = !!v.lock; } } catch (e) {}
+const levelsNow = () => S.levels.map((l, i) => S.mutes[i] ? 0 : l);
+const curPal = () => makePalette(S.palSeed, profileOf(S.chords));
+const genBars = (n) => { const G = new Gen(S.seed, S.chords, curPal()), out = []; for (let i = 0; i < n; i++) out.push(G.next(S.P, S.tempo, levelsNow())); return out; };
+function refreshPreview() { S.preview = genBars(8); if (!S.playing) draw(); fillSrc(); }
+let pvT = 0; const queuePreview = () => { cancelAnimationFrame(pvT); pvT = requestAnimationFrame(refreshPreview); };
+/* ---------- Live playback ---------- */
+let ctx = null, live = null, G = null, tick = 0, raf = 0;
+const LIVE = { start:0, next:0, bars:[] };
+const MAX_BARS = 256;
+let silentEl = null;
+function unlockAudio() {
+  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  /* A looping silent media element moves iPhones to the playback audio session, and a one-sample buffer wakes the context inside the tap. */
+  try {
+    if (!silentEl) {
+      const n = 800, bytes = new Uint8Array(44 + n), dv = new DataView(bytes.buffer);
+      const put = (o, t) => { for (let i = 0; i < t.length; i++) bytes[o + i] = t.charCodeAt(i); };
+      put(0,"RIFF"); dv.setUint32(4, 36 + n, true); put(8,"WAVEfmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+      dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); put(36,"data"); dv.setUint32(40, n, true); bytes.fill(128, 44);
+      silentEl = new Audio("data:audio/wav;base64," + btoa(String.fromCharCode.apply(null, bytes)));
+      silentEl.loop = true; silentEl.setAttribute("playsinline", "");
+    }
+    const pr = silentEl.play(); if (pr) pr.catch(() => {});
+  } catch (e) {}
+  const src = ctx.createBufferSource(); src.buffer = ctx.createBuffer(1, 1, 22050); src.connect(ctx.destination); src.start();
+  if (ctx.state !== "running") { const pr = ctx.resume(); if (pr) pr.catch(() => {}); }
+}
+const METER_HELP = "Can't hear it? Turn up your volume and check that this tab isn't muted. On an iPhone, also turn off silent mode.";
+let meterStart = 0, meterHeard = false;
+function updateMeter() {
+  if (!live || !live.an) return;
+  if (ctx.state !== "running") { const pr = ctx.resume(); if (pr) pr.catch(() => {}); }
+  const d = live.buf; live.an.getFloatTimeDomainData(d);
+  let pk = 0; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; }
+  if (pk > .002) meterHeard = true;
+  $("meterFill").style.width = Math.min(100, Math.sqrt(pk) * 100) + "%";
+  const m = $("soundMsg"), late = performance.now() - meterStart > 2500;
+  if (ctx.state !== "running" && late) { m.textContent = "Your browser hasn't started the audio. Press Stop, then Play again."; m.classList.add("warn"); }
+  else if (late && !meterHeard) { m.textContent = "The engine isn't producing any signal. Press Stop, then Play again, or reload the page."; m.classList.add("warn"); }
+  else { m.textContent = METER_HELP; m.classList.remove("warn"); }
+}
+function startPlay() {
+  unlockAudio();
+  live = makeGraph(ctx, true); live.isLive = true; live.click = ctx.createGain(); live.click.connect(ctx.destination); live.out.gain.value = $("silent").checked ? 0 : 1;
+  meterStart = performance.now(); meterHeard = false;
+  G = new Gen(S.seed, S.chords, curPal());
+  LIVE.start = LIVE.next = ctx.currentTime + .12; LIVE.bars = []; LIVE.times = []; LIVE.base = 0;
+  S.playing = true; setPlayUI();
+  tick = setInterval(pump, 40); pump();
+  raf = requestAnimationFrame(frame);
+}
+function pump() {
+  /* After a stall (app switch, screen lock, busy iPad) skip ahead instead of firing the missed bars all at once. */
+  if (S.playing && LIVE.next < ctx.currentTime + .03) LIVE.next = ctx.currentTime + .08;
+  while (S.playing && LIVE.next < ctx.currentTime + 1.2) {
+    const bar = G.next(S.P, S.tempo, levelsNow());
+    scheduleBar(live, bar, LIVE.next);
+    if ($("click").checked) for (let q = 0; q < 4; q++) {
+      const w = LIVE.next + q * 60 / bar.bpm, o = ctx.createOscillator(), a = ctx.createGain();
+      o.frequency.value = q ? 1100 : 1760; a.gain.setValueAtTime(.22, w); a.gain.exponentialRampToValueAtTime(.001, w + .03);
+      o.connect(a); a.connect(live.click); o.onended = () => a.disconnect(); o.start(w); o.stop(w + .04);
+    }
+    midiBar(bar, LIVE.next);
+    LIVE.bars.push(bar); LIVE.times.push(LIVE.next);
+    LIVE.next += 240 / bar.bpm;
+    if (LIVE.bars.length > MAX_BARS) { LIVE.bars.shift(); LIVE.times.shift(); LIVE.base++; }
+  }
+}
+function stopPlay() {
+  if (!S.playing) return;
+  S.playing = false; clearInterval(tick); cancelAnimationFrame(raf);
+  const g = live; g.out.gain.setTargetAtTime(0, ctx.currentTime, .03); g.click.disconnect(); setTimeout(() => { try { g.out.disconnect(); } catch (e) {} }, 300);
+  midiPanic();
+  /* Keep only the bars that were reached. */
+  const now = ctx.currentTime; let keep = LIVE.times.findIndex(t => t > now); if (keep < 0) keep = LIVE.bars.length;
+  const bars = LIVE.bars.slice(0, Math.max(keep, 1));
+  S.take = bars.map((b, i) => ({ ...b, i }));
+  $("meterFill").style.width = "0"; $$chipsOff(); setPlayUI(); fillSrc("take"); draw();
+}
+function setPlayUI() { $("playIcon").className = S.playing ? "sq" : "tri"; $("playText").textContent = S.playing ? "Stop" : "Play"; }
+let lastDraw = 0;
+function frame(ts) { if (!S.playing) return; if (!ts || ts - lastDraw > 40) { lastDraw = ts || 0; draw(); updateMeter(); } raf = requestAnimationFrame(frame); }
+function curBarPos() {
+  if (!LIVE.times.length) return { bar:0, frac:0 };
+  const now = ctx.currentTime; let i = LIVE.times.length - 1;
+  while (i > 0 && LIVE.times[i] > now) i--;
+  const f = Math.max(0, (now - LIVE.times[i]) / (240 / LIVE.bars[i].bpm));
+  return { bar:i, frac:Math.min(1, f) };
+}
+function $$chipsOff() { document.querySelectorAll(".chip.on").forEach(c => c.classList.remove("on")); }
+/* ---------- Screen ---------- */
+const cv = $("scope"), cx = cv.getContext("2d");
+const LANES = ["haze","shards","metal","snap","low"];
+const RANGE = { haze:[40,76], shards:[52,88], metal:[70,100], snap:[58,73], low:[28,48] };
+function draw() {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+  const css = getComputedStyle(document.documentElement), tc = {}, tok = n => tc[n] || (tc[n] = css.getPropertyValue(n).trim());
+  const grid = tok("--screen-grid"), txt = tok("--screen-text");
+  let bars, start = 0, head = null, pad = 0;
+  if (S.playing) { const p = curBarPos(); const abs = p.bar + LIVE.base; start = Math.floor(abs / 8) * 8; const from = Math.max(0, start - LIVE.base); bars = LIVE.bars.slice(from, start - LIVE.base + 8); pad = from - (start - LIVE.base); head = (abs - start + p.frac) / 8;
+    const idx = LIVE.bars[p.bar] ? LIVE.bars[p.bar].idx : -1; document.querySelectorAll(".chip").forEach((c, i) => c.classList.toggle("on", i === idx)); }
+  else if (S.take) { const n = S.take.length; start = Math.max(0, Math.floor((n - 1) / 8) * 8); bars = S.take.slice(start, start + 8); }
+  else bars = S.preview;
+  const top = 20, laneH = (H - top) / LANES.length, bw = W / 8;
+  cx.font = `500 ${W < 520 ? 9 : 11}px "Martian Mono", ui-monospace, monospace`; cx.textBaseline = "middle";
+  cx.lineWidth = 1;
+  for (let i = 0; i <= 8; i++) { cx.strokeStyle = grid; cx.beginPath(); const x = Math.min(W - .5, Math.round(i * bw) + .5); cx.moveTo(x, 0); cx.lineTo(x, H); cx.stroke(); }
+  LANES.forEach((id, l) => { const y = Math.round(top + l * laneH) + .5; cx.strokeStyle = grid; cx.beginPath(); cx.moveTo(0, y); cx.lineTo(W, y); cx.stroke(); });
+  bars.forEach((b, i) => {
+    const x0 = (i + pad) * bw;
+    if (b.newChord) { cx.fillStyle = txt; cx.textAlign = "left"; cx.fillText(b.chord, x0 + 5, top / 2 + 1); }
+    LANES.forEach((id, l) => {
+      const color = tok("--v-" + id), y0 = top + l * laneH, [lo, hi] = RANGE[id], muted = b.levels[VI[id]] === 0;
+      cx.fillStyle = color;
+      b.evs.forEach(e => {
+        if (e.v !== id) return;
+        const x = x0 + e.t / 4 * bw, w = Math.max(1.5, Math.min(W - x, e.d / 4 * bw));
+        const y = y0 + laneH - 4 - (Math.max(0, Math.min(1, (e.n - lo) / (hi - lo)))) * (laneH - 10);
+        cx.globalAlpha = muted ? .13 : id === "haze" ? .55 : .35 + .65 * e.vel;
+        cx.fillRect(x, y - 1.5, w, id === "haze" ? 2 : 3);
+      });
+      cx.globalAlpha = 1;
+    });
+  });
+  LANES.forEach((id, l) => { const n = VOICES[VI[id]].name, y = top + l * laneH + 10; cx.textAlign = "right"; const m = cx.measureText(n).width; cx.fillStyle = tok("--screen"); cx.globalAlpha = .75; cx.fillRect(W - m - 8, y - 7, m + 8, 14); cx.globalAlpha = 1; cx.fillStyle = tok("--v-" + id); cx.fillText(n, W - 4, y); });
+  if (head !== null) { cx.fillStyle = tok("--v-snap"); cx.fillRect(head * W, 0, 1.5, H); }
+  cx.textAlign = "right"; cx.fillStyle = txt;
+  const firstLabel = `BAR ${start + 1}`; cx.fillText(firstLabel, W - 4, top / 2 + 1);
+}
+new ResizeObserver(() => { if (!S.playing) draw(); }).observe(cv);
+/* ---------- File builders ---------- */
+function barTimes(bars) { const t = []; let s = 0; bars.forEach(b => { t.push(s); s += 240 / b.bpm; }); return { t, total:s }; }
+async function renderBars(bars, only, limit) {
+  const rate = 44100, { t, total } = barTimes(bars), len = Math.ceil((total + 5) * rate);
+  const off = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, len, rate);
+  const g = makeGraph(off, limit);
+  bars.forEach((b, i) => scheduleBar(g, b, t[i] + (i === 0 ? 0 : 0), only));
+  return off.startRendering();
+}
+const peakOf = ab => { let p = 0; for (let c = 0; c < ab.numberOfChannels; c++) { const d = ab.getChannelData(c); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > p) p = v; } } return p; };
+function wav24(ab, scale) {
+  const L = ab.getChannelData(0), R = ab.getChannelData(1), n = L.length, size = 44 + n * 6, b = new Uint8Array(size), dv = new DataView(b.buffer);
+  const put = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+  put(0,"RIFF"); dv.setUint32(4, size - 8, true); put(8,"WAVEfmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 2, true);
+  dv.setUint32(24, ab.sampleRate, true); dv.setUint32(28, ab.sampleRate * 6, true); dv.setUint16(32, 6, true); dv.setUint16(34, 24, true); put(36,"data"); dv.setUint32(40, n * 6, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) for (const ch of [L, R]) {
+    let v = Math.round(Math.max(-1, Math.min(1, ch[i] * scale)) * 8388607);
+    b[o++] = v & 255; b[o++] = (v >> 8) & 255; b[o++] = (v >> 16) & 255;
+  }
+  return b;
+}
+function buildMidi(bars, name) {
+  const PPQ = 960, enc = new TextEncoder();
+  const vlq = v => { const a = [v & 127]; while ((v = Math.floor(v / 128))) a.unshift((v & 127) | 128); return a; };
+  const text = (type, s) => { const x = Array.from(enc.encode(s)); return [0xFF, type, ...vlq(x.length), ...x]; };
+  const trk = evs => { evs.sort((a,b) => a.t - b.t || a.o - b.o); const out = []; let last = 0; evs.forEach(e => { out.push(...vlq(e.t - last), ...e.d); last = e.t; }); out.push(0, 0xFF, 0x2F, 0); const n = out.length; return [0x4D,0x54,0x72,0x6B,(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255,...out]; };
+  const meta = [{t:0,o:0,d:text(3,name)},{t:0,o:0,d:[0xFF,0x58,4,4,2,24,8]}];
+  let lastBpm = null;
+  const tracks = VOICES.map(v => [{t:0,o:0,d:text(3,v.name)}]);
+  bars.forEach((b, i) => {
+    const t0 = i * 4 * PPQ;
+    if (b.bpm !== lastBpm) { const u = Math.round(60000000 / b.bpm); meta.push({t:t0,o:1,d:[0xFF,0x51,3,(u>>16)&255,(u>>8)&255,u&255]}); lastBpm = b.bpm; }
+    if (b.newChord) meta.push({t:t0,o:2,d:text(6,b.chord)});
+    b.evs.forEach(e => { const vi = VI[e.v]; if (b.levels[vi] === 0) return;
+      const t = t0 + Math.round(e.t * PPQ), len = Math.max(24, Math.round(e.d * PPQ)), vel = Math.max(1, Math.round(e.vel * 127)), n = Math.max(0, Math.min(127, e.n));
+      tracks[vi].push({t,o:1,d:[0x90|vi,n,vel]},{t:t+len,o:0,d:[0x80|vi,n,0]}); });
+  });
+  const out = [0x4D,0x54,0x68,0x64,0,0,0,6,0,1,0,tracks.length+1,(PPQ>>8)&255,PPQ&255,...trk(meta)];
+  tracks.forEach(x => out.push(...trk(x)));
+  return new Uint8Array(out);
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipBlob(files) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  files.forEach(f => {
+    const nm = enc.encode(f.name), crc = crc32(f.data), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(12,0x21,true);
+    h.setUint32(14,crc,true); h.setUint32(18,f.data.length,true); h.setUint32(22,f.data.length,true); h.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(h.buffer), nm, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(14,0x21,true); c.setUint32(16,crc,true); c.setUint32(20,f.data.length,true); c.setUint32(24,f.data.length,true); c.setUint16(28,nm.length,true); c.setUint32(42,off,true);
+    central.push(new Uint8Array(c.buffer), nm);
+    off += 30 + nm.length + f.data.length;
+  });
+  const csize = central.reduce((s,x) => s + x.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,csize,true); e.setUint32(16,off,true);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type:"application/zip" });
+}
+/* ---------- Export ---------- */
+const dlReady = (async () => { try { return window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) { return null; } })();
+async function saveZip(name, blob) {
+  const dl = await dlReady;
+  if (dl) { await dl.save({ filename:name, data:blob }); return; }
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function xStatus(m, warn) { const e = $("xMsg"); e.textContent = m || ""; e.hidden = !m; e.classList.toggle("warn", !!warn); }
+const fmtDur = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2,"0")}`;
+function fillSrc(sel) {
+  const el = $("src"), cur = sel || el.value || "32";
+  const opts = [];
+  if (S.take) opts.push(["take", `This take: ${S.take.length} bars, ${fmtDur(barTimes(S.take).total)}`]);
+  [16,32,64,128].forEach(n => opts.push([String(n), `New from seed: ${n} bars, ${fmtDur(n * 240 / S.tempo)}`]));
+  el.innerHTML = ""; opts.forEach(([v,t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; el.append(o); });
+  el.value = opts.some(o => o[0] === cur) ? cur : "32";
+}
+let exporting = false;
+const pause = () => new Promise(r => setTimeout(r, 30));
+async function doExport(kind) {
+  if (exporting) return;
+  const srcV = $("src").value, bars = srcV === "take" ? S.take : genBars(+srcV);
+  if (!bars || !bars.length) { xStatus("Nothing to export yet. Press Play first, or pick a length.", true); return; }
+  exporting = true; $("xMix").disabled = $("xStems").disabled = $("xMidi").disabled = true;
+  try {
+    const base = `fracture-${S.tempo}bpm-seed${S.seed}${S.palSeed !== S.seed ? "-sound" + S.palSeed : ""}`, title = `Fracture Engine seed ${S.seed}`, files = [];
+    if (kind === "midi") {
+    } else if (kind === "mix") {
+      xStatus("Rendering the mix…"); await pause();
+      const ab = await renderBars(bars, null, true), pk = peakOf(ab);
+      xStatus("Packing the file…"); await pause();
+      files.push({ name:`${base}-mix.wav`, data:wav24(ab, pk > 0 ? .89 / pk : 1) });
+    } else {
+      const used = VOICES.filter(v => bars.some(b => b.levels[VI[v.id]] > 0 && b.evs.some(e => e.v === v.id)));
+      const rendered = [];
+      for (let i = 0; i < used.length; i++) { xStatus(`Rendering stem ${i + 1} of ${used.length}: ${used[i].name}…`); await pause(); rendered.push(await renderBars(bars, used[i].id, false)); }
+      const pk = Math.max(...rendered.map(peakOf)), scale = pk > 0 ? Math.min(1, .7 / pk) : 1;
+      xStatus("Packing the files…"); await pause();
+      used.forEach((v, i) => files.push({ name:`${base}-${i + 1}-${v.id}.wav`, data:wav24(rendered[i], scale) }));
+    }
+    files.push({ name:`${base}.mid`, data:buildMidi(bars, title) });
+    const name = `${base}-${kind}.zip`;
+    xStatus("Choose Save to keep the file.");
+    await saveZip(name, zipBlob(files));
+    xStatus(`Saved ${name}. Unzip it and bring the files into your DAW at bar 1.`);
+  } catch (e) {
+    const c = e && e.code;
+    if (c === "declined") xStatus("Save cancelled. Press the button again when you want the file.");
+    else if (c === "rate_limited") xStatus("A save prompt is already open. Answer it, then try again.", true);
+    else xStatus("The export failed. Try a shorter length, or reload the page if it keeps failing.", true);
+  } finally { exporting = false; $("xMix").disabled = $("xStems").disabled = $("xMidi").disabled = false; }
+}
+$("xMix").addEventListener("click", () => doExport("mix"));
+$("xStems").addEventListener("click", () => doExport("stems"));
+$("xMidi").addEventListener("click", () => doExport("midi"));
+/* ---------- Live MIDI ---------- */
+let midiOut = null, midiAcc = null;
+function midiMsg(m, warn) { const e = $("midiMsg"); e.textContent = m; e.hidden = !m; e.classList.toggle("warn", !!warn); }
+function midiBar(bar, when) {
+  if (!midiOut) return;
+  const spb = 60 / bar.bpm, base = performance.now() + (when - ctx.currentTime) * 1000;
+  bar.evs.forEach(e => { const vi = VI[e.v]; if (bar.levels[vi] === 0) return;
+    const on = base + e.t * spb * 1000, off = on + Math.max(.02, e.d * spb) * 1000;
+    try { midiOut.send([0x90|vi, e.n, Math.max(1, Math.round(e.vel * 127))], on); midiOut.send([0x80|vi, e.n, 0], off); } catch (x) {} });
+}
+function midiPanic() { if (!midiOut) return; try { if (midiOut.clear) midiOut.clear(); } catch (e) {} VOICES.forEach((v, i) => { try { midiOut.send([0xB0|i, 123, 0]); } catch (e) {} }); }
+function listOuts() {
+  const el = $("midiOut"), outs = [...midiAcc.outputs.values()], prev = el.value; el.innerHTML = "";
+  outs.forEach(o => { const x = document.createElement("option"); x.value = o.id; x.textContent = o.name || "MIDI port"; el.append(x); });
+  if (outs.some(o => o.id === prev)) el.value = prev;
+  midiOut = outs.length ? midiAcc.outputs.get(el.value) : null;
+  $("midiPick").hidden = !outs.length; $("silentRow").hidden = !outs.length;
+  midiMsg(outs.length ? "" : "MIDI is on, but no ports were found. Create a virtual port: IAC Driver on Mac or loopMIDI on Windows.", true);
+}
+$("midiConnect").addEventListener("click", async () => {
+  let framed = false; try { framed = window.top !== window; } catch (e) { framed = true; }
+  if (!navigator.requestMIDIAccess) {
+    midiMsg(framed ? "Live MIDI is blocked inside the Claude viewer. Save the standalone copy and open that file in Chrome or Edge." : "This browser doesn't support live MIDI. Safari is one that doesn't. Open this file in Chrome or Edge.", true);
+    return;
+  }
+  try {
+    midiAcc = await navigator.requestMIDIAccess(); midiAcc.onstatechange = listOuts; listOuts();
+    if ($("midiOut").options.length) midiMsg("MIDI connected. Press Play to send notes.");
+  } catch (e) {
+    const why = e && e.name ? ` (${e.name})` : "";
+    midiMsg(framed ? `Live MIDI is blocked inside the Claude viewer${why}. Save the standalone copy and open that file in Chrome or Edge.` : `The browser refused MIDI access${why}. Click the icon at the left of the address bar, set MIDI to Allow, reload, and try again.`, true);
+  }
+});
+$("midiOut").addEventListener("change", () => { if (midiAcc) { midiPanic(); midiOut = midiAcc.outputs.get($("midiOut").value); } });
+$("silent").addEventListener("change", e => { if (live) live.out.gain.setTargetAtTime(e.target.checked ? 0 : 1, ctx.currentTime, .02); });
+/* ---------- Mozaic script for iPad (Drambo, AUM and other hosts) ---------- */
+const MOZ_TEMPLATE = "// Fracture Engine for Mozaic\n// Chords: __CHORDS__\n// Paste all of this into Mozaic's code editor and tap Upload.\n// Knobs 0-7 shape the track. Knob 8 sets how much the velocity varies, knob 9 moves Metal and Shards up or down an octave.\n// Set each voice's volume in Drambo's mixer.\n// Low, Snap, Metal, Shards and Haze play on MIDI channels 1 to 5.\n\n@OnLoad\n  SetShortName {FRACT}\n  extra = [1, 8, 9, 11]\n  subEven = [2, 4, 4, 3, 4, 6, 8, 4, 4, 6, 8, 3, 2, 3, 4, 4]\n  subOdd = [3, 5, 3, 5, 5, 7, 5, 6, 5, 7, 6, 5, 3, 5, 3, 7]\n  densLo = [0.1, 0.1, 0.16, 0.08]\n  densHi = [0.2, 0.34, 0.5, 0.3]\n  sm1 = [0.5, 1, 1]\n  sm2 = [1, 1, 2]\n  mask = [1, 0, 1, 0, 1]\n  motif = [0, 2, 1, 4, 3, 5]\n  lvl = [1, 1, 1, 1, 1]\n  for i = 0 to 3\n    hasPat[i] = 0\n    vsub[i] = 4\n    vcyc[i] = 16\n    vstep[i] = 0\n    vphi[i] = 0\n    vpulses[i] = 4\n  endfor\n  for i = 0 to 255\n    pat[i] = 0\n  endfor\n  for i = 0 to 11\n    inPool[i] = 0\n  endfor\n  for i = 0 to 7\n    hazeN[i] = 0\n  endfor\n  for i = 0 to 63\n    plist[i] = 0\n  endfor\n  chordIdx = 0\n  bb = 0\n  // ---- Your chords. Pitch classes: C = 0, C# = 1 ... B = 11 ----\n__DATA__\n  sh = RoundDown (profDark / 100 * 7 + 0.5)\n  up = RoundDown ((1 - profDark / 100) * 4 + 0.5)\n  // ---- Controls ----\n  LabelKnobs {Fracture Engine}\n  LabelKnob 0, {Density}\n  LabelKnob 1, {Mutate}\n  LabelKnob 2, {Fracture}\n  LabelKnob 3, {Pulse}\n  LabelKnob 4, {Warp}\n  LabelKnob 5, {Drift}\n  LabelKnob 6, {Evolve}\n  LabelKnob 7, {Bars/chord}\n  LabelKnob 8, {Dynamics}\n  LabelKnob 9, {Register}\n__KNOBS__\n  LabelPads {Fracture Engine}\n  LabelPad 0, {New section}\n  LabelPad 1, {All notes off}\n  beatCount = 0\n  barCount = 0\n  secLeft = 0\n  firstSec = 1\n  hazeCount = 0\n  hazeCenter = 62\n  mlen = 3\n  mp = 0\n  Call @ReadKnobs\n  Log {Fracture Engine ready. Press play in Drambo.}\n@End\n\n@OnHostStart\n  beatCount = 0\n  barCount = 0\n  secLeft = 0\n  firstSec = 1\n@End\n\n@OnHostStop\n  Call @AllOff\n@End\n\n@OnPadDown\n  if LastPad = 0\n    secLeft = 0\n  elseif LastPad = 1\n    Call @AllOff\n  endif\n@End\n\n@OnNewBeat\n  bb = beatCount % 4\n  if bb = 0\n    Call @NewBar\n  endif\n  Call @PlayBeat\n  beatCount = beatCount + 1\n@End\n\n@AllOff\n  Call @HazeOff\n  for ch = 0 to 4\n    SendMIDICC ch, 123, 0\n  endfor\n@End\n\n@HazeOff\n  if hazeCount > 0\n    for hk = 0 to hazeCount - 1\n      SendMIDINoteOff 4, hazeN[hk], 0\n    endfor\n  endif\n  hazeCount = 0\n@End\n\n@ReadKnobs\n  kDens = (GetKnobValue 0) / 127\n  kMut = (GetKnobValue 1) / 127\n  kFrac = (GetKnobValue 2) / 127\n  kPulse = (GetKnobValue 3) / 127\n  kWarp = (GetKnobValue 4) / 127\n  kDrift = (GetKnobValue 5) / 127\n  kEvo = (GetKnobValue 6) / 127\n  bk = GetKnobValue 7\n  bpc = 1\n  if bk > 31\n    bpc = 2\n  endif\n  if bk > 63\n    bpc = 4\n  endif\n  if bk > 95\n    bpc = 8\n  endif\n  kDyn = (GetKnobValue 8) / 127\n  kReg = (GetKnobValue 9) / 127\n  reg = ((RoundDown (kReg * 2.99)) - 1) * 12\n@End\n\n@Effective\n  pDark = profDark / 100\n  pTens = profTens / 100\n  pMot = profMotion / 100\n  pRich = profRich / 100\n  ten = ctens[chordIdx] / 100\n  t = kDens + 0.3 * (0.5 - pDark)\n  eDens = Clip t, 0, 1\n  t = kFrac + 0.35 * pTens - 0.1 + 0.35 * (ten - pTens)\n  eFrac = Clip t, 0, 1\n  t = kMut + 0.25 * pTens - 0.05\n  eMut = Clip t, 0, 1\n  t = kWarp + 0.3 * pMot - 0.08\n  eWarp = Clip t, 0, 1\n  t = kEvo + 0.35 * pMot - 0.08\n  eEvo = Clip t, 0, 1\n  t = kDrift + 0.35 * (pRich - 0.5)\n  eDrift = Clip t, 0, 1\n  ePulse = kPulse\n@End\n\n@NewBar\n  Call @ReadKnobs\n  chordIdx = (RoundDown (barCount / bpc)) % chordCount\n  Call @Effective\n  if secLeft <= 0\n    Call @NewSection\n  endif\n  secLeft = secLeft - 1\n  if (barCount % bpc) = 0\n    Call @ChordChange\n  endif\n  barCount = barCount + 1\n@End\n\n@ChordChange\n  Call @HazeOff\n  for ci = 0 to 11\n    inPool[ci] = 0\n  endfor\n  for ci = 0 to 3\n    pc = ctone[chordIdx * 4 + ci]\n    if pc >= 0\n      inPool[pc] = 1\n    endif\n  endfor\n  rt = croot[chordIdx]\n  if eDrift > 0.3\n    inPool[(rt + 2) % 12] = 1\n  endif\n  if eDrift > 0.55\n    xi = Random 5, 6\n    inPool[(rt + xi) % 12] = 1\n  endif\n  if eDrift > 0.75\n    xi = Random 0, 3\n    inPool[(rt + extra[xi]) % 12] = 1\n  endif\n  if mask[4] = 1 and lvl[4] > 0\n    sumN = 0\n    for ci = 0 to 3\n      pc = ctone[chordIdx * 4 + ci]\n      if pc >= 0\n        hn = 48 + pc\n        hn = hn + 12 * (RoundDown ((hazeCenter + 6 - hn) / 12))\n        hazeN[hazeCount] = hn\n        hazeCount = hazeCount + 1\n        sumN = sumN + hn\n        hv = RoundDown ((70 + (Random 0, 30)) * lvl[4])\n        hv = Clip hv, 1, 127\n        SendMIDINoteOn 4, hn, hv\n      endif\n    endfor\n    if hazeCount > 0\n      t = sumN / hazeCount\n      hazeCenter = Clip t, (54 - sh), (68 - sh)\n    endif\n  endif\n@End\n\n@NewSection\n  cyc = chordCount * bpc\n  if cyc < 4\n    cyc = cyc * 2\n  endif\n  if cyc < 4\n    cyc = cyc * 2\n  endif\n  cyc = Clip cyc, 2, 16\n  r = Random 0, 2\n  if eEvo > 0.6\n    secMul = sm1[r]\n  else\n    secMul = sm2[r]\n  endif\n  t = RoundDown (cyc * secMul + 0.5)\n  secLeft = Clip t, 2, 16\n  if firstSec = 1\n    mask = [1, 0, 1, 0, 1]\n    mask[3] = Random 0, 1\n    secLeft = 2\n    firstSec = 0\n  else\n    onv = 0\n    for vv = 0 to 4\n      mask[vv] = 0\n      if (Random 0, 999) < (420 + 450 * eDens)\n        mask[vv] = 1\n        onv = onv + 1\n      endif\n    endfor\n    if onv < 2\n      mask[0] = 1\n      mask[2] = 1\n    endif\n    if (Random 0, 999) < (120 * eEvo)\n      mask[0] = 0\n      mask[1] = 0\n      mask[3] = 1\n      mask[4] = 1\n    endif\n  endif\n  for vv = 0 to 3\n    keepOld = 0\n    if hasPat[vv] = 1\n      if (Random 0, 999) < (450 * (1 - eEvo))\n        keepOld = 1\n      endif\n    endif\n    if keepOld = 0\n      Call @BuildPattern\n    endif\n  endfor\n  mlen = 3 + (Random 0, 3)\n  for mi = 0 to 5\n    motif[mi] = Random 0, 6\n  endfor\n@End\n\n@BuildPattern\n  odd = 0\n  rr = Random 0, 9\n  if profOdd = 1 and rr < 7\n    odd = 1\n  endif\n  if profOdd = 0 and rr < 3\n    odd = 1\n  endif\n  ri = Random 0, 3\n  if odd = 1\n    sub = subOdd[vv * 4 + ri]\n  else\n    sub = subEven[vv * 4 + ri]\n  endif\n  vsub[vv] = sub\n  t = RoundDown (sub * 4 * (0.45 + (Random 0, 999) / 590))\n  c = Clip t, 3, 48\n  vcyc[vv] = c\n  d = densLo[vv] + densHi[vv] * eDens\n  t = RoundDown (c * d * (0.75 + (Random 0, 999) / 2000) + 0.5)\n  k = Clip t, 1, c\n  vpulses[vv] = k\n  cm = c - 1\n  rot = Random 0, cm\n  for ei = 0 to cm\n    src = (ei + rot) % c\n    a1 = RoundDown ((src + 1) * k / c)\n    a2 = RoundDown (src * k / c)\n    pat[vv * 64 + ei] = 0\n    if a1 <> a2\n      pat[vv * 64 + ei] = 1\n    endif\n  endfor\n  vphi[vv] = (Random 0, 999) / 1000\n  vstep[vv] = 0\n  hasPat[vv] = 1\n@End\n\n@PlayBeat\n  beatMs = 60000 / HostTempo\n  gap = 0\n  if (Random 0, 999) < (120 * eFrac)\n    gap = 1\n  endif\n  for v = 0 to 3\n    sub = vsub[v]\n    stepMs = beatMs / sub\n    for s = 0 to sub - 1\n      pos = vstep[v] % vcyc[v]\n      vstep[v] = (pos + 1) % vcyc[v]\n      if pos = 0\n        if (Random 0, 999) < (750 * eMut)\n          Call @Mutate\n        endif\n      endif\n      if pat[v * 64 + pos] = 1 and mask[v] = 1 and lvl[v] > 0\n        if gap = 0 or v = 0\n          x = s / sub + vphi[v]\n          x = x - (RoundDown x)\n          tri = (Abs (x * 2 - 1)) * 2 - 1\n          t = (s + 0.45 * eWarp * tri) * stepMs\n          evT = Clip t, 0, (beatMs - 3)\n          Call @Emit\n        endif\n      endif\n    endfor\n  endfor\n  // Pulse: hits on the beat so the tempo can be felt\n  if ePulse > 0\n    if mask[0] = 1 or ePulse > 0.6\n      pch = ePulse * 850\n      if bb = 0\n        pch = 400 + ePulse * 1000\n      endif\n      if (Random 0, 999) < pch\n        ch = 0\n        sNote = 31 + ((cbass[chordIdx] + 5) % 12)\n        sVel = 108\n        sT = 0\n        sDur = beatMs * 0.3\n        Call @Send\n      endif\n    endif\n    if mask[1] = 1 and (bb % 2) = 1\n      if (Random 0, 999) < (ePulse * 600)\n        ch = 1\n        sNote = 60 + (Random 0, 11)\n        sVel = 100\n        sT = 0\n        sDur = 40\n        Call @Send\n      endif\n    endif\n  endif\n  // Stutter: one hit repeated quickly\n  if (Random 0, 999) < (300 * eFrac)\n    v = 1 + (Random 0, 1)\n    if mask[v] = 1\n      Call @PitchFor\n      ch = v\n      reps = 3 + (Random 0, 3)\n      gapMs = beatMs / (4 + (Random 0, 1) * 4)\n      st0 = (Random 0, 1) * beatMs / 2\n      for rp = 0 to reps - 1\n        sNote = en\n        sVel = 100 * (1 - rp * 0.1)\n        sT = st0 + rp * gapMs\n        sDur = gapMs * 0.6\n        Call @Send\n      endfor\n    endif\n  endif\n@End\n\n@Mutate\n  fl = RoundDown (1 + eMut * 3)\n  flips = 1 + (Random 0, fl)\n  cc = vcyc[v]\n  cm2 = cc - 1\n  lim = vpulses[v] * 1.6\n  if lim < vpulses[v] + 2\n    lim = vpulses[v] + 2\n  endif\n  for fm = 1 to flips\n    q = Random 0, cm2\n    onc = 0\n    for oc = 0 to cm2\n      onc = onc + pat[v * 64 + oc]\n    endfor\n    if pat[v * 64 + q] = 1\n      pat[v * 64 + q] = 0\n    elseif onc < lim\n      pat[v * 64 + q] = 1\n    endif\n  endfor\n  if v = 3\n    ml = mlen - 1\n    mi = Random 0, ml\n    motif[mi] = Random 0, 6\n  endif\n@End\n\n@PickNote\n  cnt = 0\n  for m = pLo to pHi\n    if inPool[m % 12] = 1\n      plist[cnt] = m\n      cnt = cnt + 1\n    endif\n  endfor\n  if cnt = 0\n    pNote = pLo\n  else\n    pNote = plist[pIdx % cnt]\n  endif\n@End\n\n@PitchFor\n  if v = 0\n    en = 31 + ((cbass[chordIdx] + 5) % 12)\n    if (Random 0, 999) < (100 + 200 * eDrift)\n      if (Random 0, 1) = 0\n        en = en + 7\n      else\n        en = en + 12\n      endif\n    endif\n  elseif v = 1\n    en = 60 + (Random 0, 11)\n  elseif v = 2\n    pLo = 72 - sh + reg\n    pHi = 98 - sh + reg\n    pIdx = Random 0, 11\n    Call @PickNote\n    en = pNote\n  else\n    pLo = 55 + up + reg\n    pHi = 84 + up + reg\n    pIdx = motif[mp % mlen]\n    mp = (mp + 1) % 1000\n    if eDrift > 0.4\n      if (Random 0, 9) < 3\n        pIdx = pIdx + 5\n      endif\n    endif\n    Call @PickNote\n    en = pNote\n    if eDrift > 0.85\n      if (Random 0, 9) < 1\n        en = en + (Random 0, 1) * 2 - 1\n      endif\n    endif\n  endif\n@End\n\n@Emit\n  ch = v\n  dynR = RoundDown (kDyn * 63)\n  baseVel = 100 - dynR / 2 + (Random 0, dynR)\n  Call @PitchFor\n  if v = 0\n    dur = beatMs * 0.3\n    if (Random 0, 9) < 3\n      dur = beatMs * (0.6 + (Random 0, 100) / 70)\n    endif\n  elseif v = 1\n    dur = 40\n  elseif v = 2\n    dur = stepMs * 0.5\n  else\n    dur = stepMs * (0.6 + (Random 0, 100) / 45)\n  endif\n  if v > 0 and (Random 0, 999) < (240 * eFrac)\n    // Roll: a burst that speeds up or slows down\n    rmax = RoundDown (3 + 11 * eFrac)\n    rn = 3 + (Random 0, rmax)\n    span = stepMs * (1 + (Random 0, 100) / 42)\n    rise = Random 0, 1\n    curve = Random 0, 1\n    walk = (Random 0, 2) - 1\n    for j = 0 to rn - 1\n      if curve = 1\n        sT = evT + span * (j * j) / (rn * rn)\n      else\n        sT = evT + span * j / rn\n      endif\n      sNote = en\n      if walk <> 0 and v > 1\n        pIdx = 24 + j * walk + (en % 7)\n        if v = 2\n          pLo = 72 - sh + reg\n          pHi = 98 - sh + reg\n        else\n          pLo = 55 + up + reg\n          pHi = 84 + up + reg\n        endif\n        Call @PickNote\n        sNote = pNote\n      endif\n      if rise = 1\n        sVel = baseVel * (0.35 + 0.65 * j / rn)\n      else\n        sVel = baseVel * (1 - 0.75 * j / rn)\n      endif\n      sDur = span / rn * 0.8\n      Call @Send\n    endfor\n  else\n    sNote = en\n    sVel = baseVel\n    sT = evT\n    sDur = dur\n    Call @Send\n  endif\n@End\n\n@Send\n  sv = RoundDown (sVel * lvl[ch])\n  if sv > 0\n    sv = Clip sv, 1, 127\n    sd = Clip sDur, 15, 4000\n    d1 = RoundDown sT\n    d2 = RoundDown (sT + sd)\n    SendMIDINoteOn ch, sNote, sv, d1\n    SendMIDINoteOff ch, sNote, 0, d2\n  endif\n@End\n";
+function mozaicScript() {
+  const ch = S.chords, pr = profileOf(ch), L = [];
+  L.push(`  chordCount = ${ch.length}`);
+  ch.forEach((c, i) => {
+    L.push(`  // ${c.sym}`);
+    L.push(`  croot[${i}] = ${c.pc}`);
+    L.push(`  cbass[${i}] = ${c.bassPc}`);
+    L.push(`  ctens[${i}] = ${Math.round(chordTension(c) * 100)}`);
+    for (let k = 0; k < 4; k++) L.push(`  ctone[${i * 4 + k}] = ${c.pcs[k] === undefined ? -1 : c.pcs[k]}`);
+  });
+  L.push(`  profDark = ${Math.round(pr.dark * 100)}`, `  profTens = ${Math.round(pr.tension * 100)}`, `  profMotion = ${Math.round(pr.motion * 100)}`, `  profRich = ${Math.round(pr.rich * 100)}`, `  profOdd = ${pr.odd ? 1 : 0}`);
+  const kv = k => Math.round(S.P[k] * 127), bk = { 1:16, 2:48, 4:80, 8:112 }[S.P.bpc] || 48;
+  const K = [kv("density"), kv("mutate"), kv("fracture"), kv("pulse"), kv("warp"), kv("drift"), kv("evolve"), bk, 90, 64];
+  const knobs = K.map((v, i) => `  SetKnobValue ${i}, ${v}`).join("\n");
+  return MOZ_TEMPLATE.replace("__CHORDS__", ch.map(c => c.sym).join(" | ")).replace("__DATA__", L.join("\n")).replace("__KNOBS__", knobs);
+}
+$("mozCopy").addEventListener("click", () => {
+  const text = mozaicScript(), box = $("mozBox"), done = ok => {
+    box.value = text; box.hidden = false;
+    if (!ok) { box.focus(); box.select(); }
+    const m = $("mozMsg"); m.hidden = false; m.classList.toggle("warn", !ok);
+    m.textContent = ok ? `Copied the script for ${S.chords.length} chords. Open Mozaic's code editor, select all, paste, then tap Upload.` : "Your browser blocked copying. The script is selected in the box: tap Copy, or press and hold it and choose Select All, then Copy.";
+  };
+  try { navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); } catch (e) { done(false); }
+});
+/* ---------- Controls ---------- */
+function renderChips() { const el = $("chips"); el.innerHTML = ""; S.chords.forEach(c => { const s = document.createElement("span"); s.className = "chip"; s.textContent = c.sym; el.append(s); }); }
+function loadChords(chords, msg, tempo) {
+  S.chords = chords; S.text = chords.map(c => c.sym).join(" | "); $("chords").value = S.text;
+  if (G) { G.setChords(chords); G.pal = curPal(); }
+  if (tempo) { S.tempo = Math.max(50, Math.min(200, tempo)); syncTempo(); }
+  renderChips(); renderSound(); store(); queuePreview();
+  const m = $("impMsg"); m.textContent = msg; m.classList.remove("warn");
+}
+function impErr(t) { const m = $("impMsg"); m.textContent = t; m.classList.add("warn"); }
+$("impForm").addEventListener("submit", e => { e.preventDefault();
+  const { chords, bad } = parseProgression($("chords").value);
+  if (!chords.length) { impErr("No chords found. Try something like Am7 | Fmaj7 | Dm9 | E7."); return; }
+  loadChords(chords, bad.length ? `Loaded ${chords.length} chords. Skipped ${bad.join(", ")} because the engine doesn't recognize them.` : `Loaded ${chords.length} chords.`);
+  if (bad.length) $("impMsg").classList.add("warn");
+});
+async function openMidi(file) {
+  try {
+    const r = readMidi(await file.arrayBuffer());
+    if (!r.chords.length) { impErr(`No chords or notes were found in ${file.name}.`); return; }
+    loadChords(r.chords, `Loaded ${r.chords.length} chords from ${r.how} in ${file.name}${r.bpm ? ` at ${r.bpm} BPM` : ""}.`, r.bpm);
+  } catch (e) { impErr(`${file.name} couldn't be read as a MIDI file. Paste the chords instead.`); }
+}
+$("midiFile").addEventListener("change", e => { const f = e.target.files[0]; if (f) openMidi(f); e.target.value = ""; });
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) openMidi(f); });
+document.addEventListener("paste", e => { if (e.target && e.target.id === "chords") return; const t = e.clipboardData && e.clipboardData.getData("text"); if (!t) return; $("chords").value = t.trim(); $("impForm").requestSubmit(); });
+$("play").addEventListener("click", () => S.playing ? stopPlay() : startPlay());
+function syncTempo() { $("tempo").value = S.tempo; $("tempoVal").textContent = S.tempo + " BPM"; }
+$("tempo").addEventListener("input", e => { S.tempo = +e.target.value; syncTempo(); fillSrc(); });
+$("bpc").addEventListener("change", e => { S.P.bpc = +e.target.value; renderSound(); queuePreview(); });
+function renderSound() {
+  const pal = curPal(), pr = profileOf(S.chords), fx = [];
+  VOICES.forEach(v => { $("k-" + v.id).textContent = pal[v.id].name; });
+  const mood = pr.dark > .6 ? "dark" : pr.dark < .3 ? "bright" : "mixed light and dark";
+  const tens = pr.tension > .5 ? "tense" : pr.tension < .25 ? "calm" : "a little tense";
+  const move = pr.motion > .55 ? "moves chromatically" : pr.motion < .3 ? "moves by fourths and fifths" : "mixes steps and leaps";
+  fx.push(pr.dark > .6 ? "sits sparser, lower and roomier" : pr.dark < .3 ? "runs busier and higher" : "sits in the middle register");
+  fx.push(pr.tension > .5 ? "breaks up more" : pr.tension < .25 ? "holds together" : "breaks up now and then");
+  if (pr.odd) fx.push("leans on odd groupings like 5s and 7s");
+  $("shape").textContent = `Your chords read as ${mood} and ${tens}, and the progression ${move}. The track ${fx.join(", ")}, with sections about ${cycleBars(pr.n, S.P.bpc)} bars long.`;
+}
+function setSeed(v) { S.seed = v; if (!S.lock) S.palSeed = v; $("seed").value = v; if (G && S.playing) { G.reseed(v); G.pal = curPal(); } renderSound(); store(); queuePreview(); }
+$("lockSound").addEventListener("change", e => { S.lock = e.target.checked; if (!S.lock) { S.palSeed = S.seed; if (G && S.playing) G.pal = curPal(); renderSound(); queuePreview(); } store(); });
+$("seed").addEventListener("change", e => { const v = parseInt(e.target.value, 10); if (Number.isFinite(v) && v >= 0) setSeed(v); else e.target.value = S.seed; });
+$("dice").addEventListener("click", () => setSeed(Math.floor(Math.random() * 99999) + 1));
+function syncMacros() { MACROS.forEach(([k]) => { $("m-" + k).value = Math.round(S.P[k] * 100); $("v-" + k).textContent = Math.round(S.P[k] * 100); }); $("bpc").value = S.P.bpc; }
+function markPreset() { document.querySelectorAll(".pre").forEach(b => b.setAttribute("aria-pressed", b.textContent === S.preset)); }
+MACROS.forEach(([k, n, d]) => {
+  const w = document.createElement("div"); w.className = "field macro";
+  w.innerHTML = `<div class="lab"><label class="label" for="m-${k}">${n}</label><span class="val" id="v-${k}"></span></div><input id="m-${k}" type="range" min="0" max="100"><small>${d}</small>`;
+  $("macros").append(w);
+  w.querySelector("input").addEventListener("input", e => { S.P[k] = +e.target.value / 100; $("v-" + k).textContent = e.target.value; S.preset = ""; markPreset(); queuePreview(); });
+});
+{ const w = document.createElement("div"); w.className = "field macro";
+  w.innerHTML = `<div class="lab"><span class="label">Tempo check</span></div><label class="check" style="min-height:24px"><input id="click" type="checkbox"> Click on the beat</label><small>Plays here only. It isn't recorded or exported.</small>`;
+  $("macros").append(w); }
+Object.keys(PRESETS).forEach(name => {
+  const b = document.createElement("button"); b.type = "button"; b.className = "pre"; b.textContent = name;
+  b.addEventListener("click", () => { const p = PRESETS[name]; Object.assign(S.P, p); S.tempo = p.tempo; S.preset = name; syncTempo(); syncMacros(); markPreset(); queuePreview(); });
+  $("presets").append(b);
+});
+VOICES.forEach((v, i) => {
+  const w = document.createElement("div"); w.className = "strip";
+  w.innerHTML = `<span class="swatch" style="background:var(--v-${v.id})"></span><label class="nm" for="l-${v.id}">${v.name}<small id="k-${v.id}"></small></label><input id="l-${v.id}" type="range" min="0" max="100" value="90"><button class="mute" type="button" aria-pressed="false" aria-label="Mute ${v.name}">M</button>`;
+  $("strips").append(w);
+  w.querySelector("input").addEventListener("input", e => { S.levels[i] = +e.target.value / 100; if (S.playing && !S.mutes[i]) live.lvl[v.id].gain.setTargetAtTime(S.levels[i], ctx.currentTime, .02); });
+  const m = w.querySelector("button");
+  m.addEventListener("click", () => { S.mutes[i] = !S.mutes[i]; m.setAttribute("aria-pressed", S.mutes[i]); if (S.playing) live.lvl[v.id].gain.setTargetAtTime(S.mutes[i] ? 0 : S.levels[i], ctx.currentTime, .02); else queuePreview(); });
+});
+/* ---------- Boot ---------- */
+$("chords").value = S.text; $("seed").value = S.seed; $("lockSound").checked = S.lock;
+renderChips(); renderSound(); syncTempo(); syncMacros(); markPreset(); refreshPreview();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!S.playing) draw(); });
+</script>
+
+</body></html>
+
+</body></html>
